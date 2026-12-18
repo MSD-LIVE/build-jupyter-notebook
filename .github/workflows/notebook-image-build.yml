@@ -24,7 +24,7 @@ jobs:
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: true
-          large-packages: false
+          large-packages: true
 
       # Step 2: Log in to GitHub Container Registry
       - name: Log in to GitHub Container Registry
@@ -82,6 +82,9 @@ jobs:
           IMAGE_NAME="ghcr.io/${REPO_OWNER}/jupyter/${DEPLOYMENT_NAME}-notebook:$TAG"
           # --pull is kept deliberately: this build is meant to always pick up the latest base
           # image and packages, so we clear any stale local images/layers instead of caching.
+          # buildx's own snapshot cache lives outside what `docker system prune` cleans, and is
+          # where ENOSPC was happening, so it needs pruning separately.
           docker system prune -af
+          docker buildx prune -af
           docker build --pull --build-arg BASE_TAG=$TAG -t $IMAGE_NAME .
           docker push $IMAGE_NAME
