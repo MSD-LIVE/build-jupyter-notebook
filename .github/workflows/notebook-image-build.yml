@@ -17,6 +17,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v3
 
+      # Free up runner disk space: --pull below re-fetches the full (several GB) base image
+      # with no cache, and this repo's own data/ adds hundreds of MB more - default runner
+      # disk has been observed to fill up (ENOSPC) without this.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          large-packages: false
+
       # Step 2: Log in to GitHub Container Registry
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
@@ -71,5 +80,8 @@ jobs:
           DEPLOYMENT_NAME=${REPO_NAME#jupyter-notebook-}
           REPO_OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           IMAGE_NAME="ghcr.io/${REPO_OWNER}/jupyter/${DEPLOYMENT_NAME}-notebook:$TAG"
+          # --pull is kept deliberately: this build is meant to always pick up the latest base
+          # image and packages, so we clear any stale local images/layers instead of caching.
+          docker system prune -af
           docker build --pull --build-arg BASE_TAG=$TAG -t $IMAGE_NAME .
           docker push $IMAGE_NAME
